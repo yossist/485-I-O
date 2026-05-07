@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Modbus RTU IO 8CH</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 1.5rem;
+      margin-bottom: 24px;
+      color: #00d4aa;
+      letter-spacing: 1px;
+    }
+
+    .card {
+      background: #16213e;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      border: 1px solid #0f3460;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      margin-bottom: 16px;
+      color: #00d4aa;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* Connection */
+    .connect-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 0.75rem;
+      color: #aaa;
+    }
+
+    .field input, .field select {
+      background: #0f3460;
+      border: 1px solid #1a6b8a;
+      color: #eee;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      width: 120px;
+    }
+
+    .btn {
+      padding: 9px 20px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: opacity 0.2s;
+    }
+    .btn:hover { opacity: 0.85; }
+    .btn:active { transform: scale(0.97); }
+
+    .btn-connect  { background: #00d4aa; color: #111; }
+    .btn-disconnect { background: #e05c5c; color: #fff; }
+    .btn-refresh  { background: #0f3460; color: #00d4aa; border: 1px solid #00d4aa; }
+
+    .status-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    .dot-on  { background: #00d4aa; box-shadow: 0 0 6px #00d4aa; }
+    .dot-off { background: #555; }
+
+    /* Channel grid */
+    .channel-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 500px) {
+      .channel-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .channel-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 8px;
+      border-radius: 10px;
+      border: 2px solid #0f3460;
+      background: #0f3460;
+      cursor: pointer;
+      transition: all 0.2s;
+      user-select: none;
+    }
+
+    .channel-btn:hover { border-color: #00d4aa44; }
+
+    .channel-btn.active {
+      background: #00d4aa22;
+      border-color: #00d4aa;
+    }
+
+    .channel-btn .ch-label {
+      font-size: 0.8rem;
+      color: #aaa;
+      font-weight: 600;
+    }
+
+    .channel-btn .ch-led {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #333;
+      transition: all 0.2s;
+    }
+
+    .channel-btn.active .ch-led {
+      background: #00d4aa;
+      box-shadow: 0 0 10px #00d4aa, 0 0 20px #00d4aa55;
+    }
+
+    .channel-btn .ch-state {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #555;
+    }
+
+    .channel-btn.active .ch-state { color: #00d4aa; }
+
+    /* DI grid - read only */
+    .di-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .di-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 8px;
+      border-radius: 10px;
+      border: 2px solid #0f3460;
+      background: #0f3460;
+    }
+
+    .di-item.active {
+      background: #1a3a6022;
+      border-color: #4fc3f7;
+    }
+
+    .di-item .ch-label { font-size: 0.8rem; color: #aaa; font-weight: 600; }
+
+    .di-item .ch-led {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #333;
+      transition: all 0.2s;
+    }
+
+    .di-item.active .ch-led {
+      background: #4fc3f7;
+      box-shadow: 0 0 10px #4fc3f7, 0 0 20px #4fc3f755;
+    }
+
+    .di-item .ch-state { font-size: 0.75rem; font-weight: 700; color: #555; }
+    .di-item.active .ch-state { color: #4fc3f7; }
+
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .connection-badge {
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+    .badge-connected    { background: #00d4aa22; color: #00d4aa; border: 1px solid #00d4aa55; }
+    .badge-disconnected { background: #e05c5c22; color: #e05c5c; border: 1px solid #e05c5c55; }
+
+    .all-btns {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .btn-sm {
+      padding: 6px 14px;
+      font-size: 0.8rem;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      transition: opacity 0.2s;
+    }
+    .btn-sm:hover { opacity: 0.85; }
+    .btn-all-on  { background: #00d4aa33; color: #00d4aa; border: 1px solid #00d4aa55; }
+    .btn-all-off { background: #e05c5c22; color: #e05c5c; border: 1px solid #e05c5c55; }
+
+    .error-msg {
+      color: #e05c5c;
+      font-size: 0.8rem;
+      margin-top: 8px;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Waveshare Modbus RTU IO 8CH</h1>
+
+  <!-- Connection -->
+  <div class="card">
+    <div class="top-row">
+      <h2>חיבור</h2>
+      <span id="badge" class="connection-badge badge-disconnected">מנותק</span>
+    </div>
+    <div class="connect-row">
+      <div class="field">
+        <label>פורט</label>
+        <input id="port" value="COM3" />
+      </div>
+      <div class="field">
+        <label>Baud Rate</label>
+        <select id="baudrate">
+          <option value="9600" selected>9600</option>
+          <option value="19200">19200</option>
+          <option value="38400">38400</option>
+          <option value="115200">115200</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Slave ID</label>
+        <input id="slave_id" value="1" type="number" min="1" max="247" style="width:80px" />
+      </div>
+      <button class="btn btn-connect" onclick="connect()">התחבר</button>
+      <button class="btn btn-disconnect" onclick="disconnect()">נתק</button>
+    </div>
+    <div class="error-msg" id="conn-error"></div>
+  </div>
+
+  <!-- Digital Outputs -->
+  <div class="card">
+    <div class="top-row">
+      <h2>יציאות דיגיטליות (DO)</h2>
+      <button class="btn btn-refresh" onclick="readOutputs()">רענן</button>
+    </div>
+    <div class="channel-grid" id="do-grid"></div>
+    <div class="all-btns">
+      <button class="btn-sm btn-all-on"  onclick="allOutputs(true)">הפעל הכל</button>
+      <button class="btn-sm btn-all-off" onclick="allOutputs(false)">כבה הכל</button>
+    </div>
+  </div>
+
+  <!-- Digital Inputs -->
+  <div class="card">
+    <div class="top-row">
+      <h2>כניסות דיגיטליות (DI)</h2>
+      <button class="btn btn-refresh" onclick="readInputs()">רענן</button>
+    </div>
+    <div class="di-grid" id="di-grid"></div>
+  </div>
+
+<script>
+  const doState = Array(8).fill(false);
+  const diState = Array(8).fill(false);
+  let autoRefresh = null;
+
+  // Build DO grid
+  const doGrid = document.getElementById('do-grid');
+  for (let i = 0; i < 8; i++) {
+    const btn = document.createElement('div');
+    btn.className = 'channel-btn';
+    btn.id = `do-${i}`;
+    btn.innerHTML = `
+      <span class="ch-label">DO${i+1}</span>
+      <div class="ch-led"></div>
+      <span class="ch-state">OFF</span>
+    `;
+    btn.onclick = () => toggleOutput(i + 1);
+    doGrid.appendChild(btn);
+  }
+
+  // Build DI grid
+  const diGrid = document.getElementById('di-grid');
+  for (let i = 0; i < 8; i++) {
+    const el = document.createElement('div');
+    el.className = 'di-item';
+    el.id = `di-${i}`;
+    el.innerHTML = `
+      <span class="ch-label">DI${i+1}</span>
+      <div class="ch-led"></div>
+      <span class="ch-state">OFF</span>
+    `;
+    diGrid.appendChild(el);
+  }
+
+  function updateDO(index, state) {
+    doState[index] = state;
+    const el = document.getElementById(`do-${index}`);
+    el.className = 'channel-btn' + (state ? ' active' : '');
+    el.querySelector('.ch-state').textContent = state ? 'ON' : 'OFF';
+  }
+
+  function updateDI(index, state) {
+    diState[index] = state;
+    const el = document.getElementById(`di-${index}`);
+    el.className = 'di-item' + (state ? ' active' : '');
+    el.querySelector('.ch-state').textContent = state ? 'ON' : 'OFF';
+  }
+
+  function setConnected(connected) {
+    const badge = document.getElementById('badge');
+    badge.className = 'connection-badge ' + (connected ? 'badge-connected' : 'badge-disconnected');
+    badge.textContent = connected ? 'מחובר' : 'מנותק';
+    if (connected) {
+      readOutputs();
+      readInputs();
+      if (!autoRefresh) autoRefresh = setInterval(readInputs, 2000);
+    } else {
+      clearInterval(autoRefresh);
+      autoRefresh = null;
+    }
+  }
+
+  async function connect() {
+    document.getElementById('conn-error').textContent = '';
+    const res = await fetch('/api/connect', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        port: document.getElementById('port').value,
+        baudrate: document.getElementById('baudrate').value,
+        slave_id: document.getElementById('slave_id').value,
+      })
+    });
+    const data = await res.json();
+    setConnected(data.connected);
+    if (!data.connected) document.getElementById('conn-error').textContent = 'החיבור נכשל — בדוק פורט ו-Baud Rate';
+  }
+
+  async function disconnect() {
+    await fetch('/api/disconnect', { method: 'POST' });
+    setConnected(false);
+  }
+
+  async function toggleOutput(channel) {
+    const idx = channel - 1;
+    const newState = !doState[idx];
+    const res = await fetch(`/api/do/${channel}`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ state: newState })
+    });
+    if (res.ok) updateDO(idx, newState);
+  }
+
+  async function readOutputs() {
+    const res = await fetch('/api/do');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.outputs) data.outputs.forEach((v, i) => updateDO(i, v));
+  }
+
+  async function readInputs() {
+    const res = await fetch('/api/di');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.inputs) data.inputs.forEach((v, i) => updateDI(i, v));
+  }
+
+  async function allOutputs(state) {
+    for (let i = 1; i <= 8; i++) {
+      await fetch(`/api/do/${i}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ state })
+      });
+      updateDO(i - 1, state);
+    }
+  }
+</script>
+</body>
+</html>
