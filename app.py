@@ -1,3 +1,4 @@
+import traceback
 from flask import Flask, jsonify, request, render_template
 from pymodbus.client import ModbusSerialClient
 from pymodbus.exceptions import ModbusException
@@ -69,9 +70,8 @@ def read_outputs():
         if result.isError():
             return jsonify({"error": "Read failed"}), 500
         return jsonify({"outputs": [bool(b) for b in result.bits[:8]]})
-    except ModbusException as e:
-        return jsonify({"error": str(e)}), 500
     except Exception as e:
+        print(f"ERROR: {e}\n{traceback.format_exc()}")
         return jsonify({"error": str(e)}), 500
 
 
@@ -87,9 +87,8 @@ def set_output(channel):
         if result.isError():
             return jsonify({"error": "Write failed"}), 500
         return jsonify({"channel": channel, "state": state})
-    except ModbusException as e:
-        return jsonify({"error": str(e)}), 500
     except Exception as e:
+        print(f"ERROR: {e}\n{traceback.format_exc()}")
         return jsonify({"error": str(e)}), 500
 
 
@@ -102,9 +101,8 @@ def read_inputs():
         if result.isError():
             return jsonify({"error": "Read failed"}), 500
         return jsonify({"inputs": [bool(b) for b in result.bits[:8]]})
-    except ModbusException as e:
-        return jsonify({"error": str(e)}), 500
     except Exception as e:
+        print(f"ERROR: {e}\n{traceback.format_exc()}")
         return jsonify({"error": str(e)}), 500
 
 
